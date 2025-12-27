@@ -1,0 +1,137 @@
+<!-- ...الكود السابق يبقى كما هو -->
+
+<table>
+<thead>
+<tr>
+<th>السوق</th><th>الرمز</th><th>الجلسة</th>
+<th>PNL</th><th>الاستراتيجية</th><th>الحالة النفسية</th><th>تعديل</th>
+</tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
+
+<script>
+const sidebar=document.getElementById("sidebar");
+menuBtn.onclick=()=>sidebar.classList.toggle("active");
+
+document.querySelectorAll(".sidebar a").forEach(a=>{
+a.onclick=e=>{
+e.preventDefault();
+document.querySelectorAll(".section").forEach(s=>s.style.display="none");
+document.getElementById(a.dataset.section).style.display="block";
+sidebar.classList.remove("active");
+}
+});
+
+let trades=JSON.parse(localStorage.trades||"[]");
+let editIndex = null; // لتخزين رقم الصفقة عند التعديل
+
+const list=document.getElementById("list");
+const net=document.getElementById("net");
+const count=document.getElementById("count");
+const profitEl=document.getElementById("profit");
+const lossEl=document.getElementById("loss");
+const cal=document.getElementById("cal");
+
+const chart=new Chart(document.getElementById("chart"),{
+type:"line",
+data:{labels:[],datasets:[{data:[],borderColor:"#8b5cf6"}]},
+options:{plugins:{legend:{display:false}}}
+});
+
+function renderCalendar(){
+cal.innerHTML="";
+const now=new Date();
+const y=now.getFullYear();
+const m=now.getMonth();
+const firstDay=new Date(y,m,1).getDay();
+const daysInMonth=new Date(y,m+1,0).getDate();
+
+for(let i=0;i<firstDay;i++) cal.appendChild(document.createElement("div"));
+
+for(let d=1;d<=daysInMonth;d++){
+const dateStr=`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+const dayTrades=trades.filter(t=>t.date===dateStr);
+let pnl=0; dayTrades.forEach(t=>pnl+=t.pnl);
+
+const box=document.createElement("div");
+box.className="day";
+box.innerHTML=`<b>${d}</b><small>${dayTrades.length} صفقات</small><small>${pnl.toFixed(0)}</small>`;
+box.style.background=pnl>0?"#10b981":pnl<0?"#ef4444":dayTrades.length?"#38bdf8":"#0f0f16";
+cal.appendChild(box);
+}
+}
+
+function render(){
+let profit=0,loss=0;
+list.innerHTML="";
+trades.forEach((t,i)=>{
+if(t.pnl>0)profit+=t.pnl;else loss+=Math.abs(t.pnl);
+
+list.innerHTML+=`
+<tr class="${t.pnl>=0?'profit':'loss'}">
+<td>${t.market}</td>
+<td>${t.symbol}</td>
+<td>${t.session}</td>
+<td>${t.pnl.toFixed(2)}</td>
+<td>${t.strategy}</td>
+<td>${t.psychology}</td>
+<td><button onclick="editTrade(${i})">✏️</button></td>
+</tr>`;
+});
+
+net.textContent=(profit-loss).toFixed(2);
+count.textContent=trades.length;
+profitEl.textContent=profit.toFixed(2);
+lossEl.textContent=loss.toFixed(2);
+
+chart.data.labels=trades.map((_,i)=>i+1);
+chart.data.datasets[0].data=trades.map(t=>t.pnl);
+chart.update();
+
+renderCalendar();
+}
+
+function addTrade(){
+const e=+entry.value,x=+exit.value,s=+size.value;
+if(!e||!x||!s)return;
+
+const pnl=type.value==="buy"?(x-e)*s:(e-x)*s;
+const date=new Date().toISOString().split("T")[0];
+
+const trade={
+market:market.value,
+symbol:symbol.value,
+session:session.value,
+strategy:strategy.value,
+psychology:psychology.value,
+pnl,date
+};
+
+if(editIndex!==null){ // حالة تعديل
+trades[editIndex]=trade;
+editIndex=null;
+}else{
+trades.push(trade);
+}
+
+localStorage.trades=JSON.stringify(trades);
+render();
+}
+
+// دالة تعديل الصفقة
+function editTrade(i){
+const t = trades[i];
+market.value = t.market;
+symbol.value = t.symbol;
+session.value = t.session;
+strategy.value = t.strategy;
+psychology.value = t.psychology;
+entry.value = 0;
+exit.value = 0;
+size.value = 1;
+editIndex = i;
+}
+
+render();
+</script>
